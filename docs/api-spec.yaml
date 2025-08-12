@@ -1,0 +1,686 @@
+openapi: 3.0.3
+info:
+  title: Property Search & Scoring API
+  description: AI-powered property search for data centre site selection
+  version: 1.0.0
+  contact:
+    name: Property Search Platform
+    email: support@example.com
+
+servers:
+  - url: http://localhost:3000/api
+    description: Development server
+  - url: https://your-domain.com/api
+    description: Production server
+
+paths:
+  /cities/search:
+    post:
+      summary: Create a new city search batch
+      description: Initiates a property search across multiple cities with specified filters
+      tags:
+        - City Search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCitySearchRequest'
+            examples:
+              basic:
+                summary: Basic search
+                value:
+                  cities: ["Bristol", "Manchester", "Birmingham"]
+                  filters:
+                    price_min: 500000
+                    price_max: 5000000
+                    plot_min: 5000
+                    radius_km: 25
+      responses:
+        '201':
+          description: Search created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [queued]
+                  message:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /cities/search/{job_id}/status:
+    get:
+      summary: Get search job status
+      description: Returns the current status and progress of a city search job
+      tags:
+        - City Search
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitySearchStatusResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /cities/search/{job_id}/results:
+    get:
+      summary: Get search results
+      description: Returns paginated property listings and scores for a completed search
+      tags:
+        - City Search
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: city
+          in: query
+          description: Filter by specific city or 'all'
+          schema:
+            type: string
+            default: all
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [score, price, fibre_distance, power_distance]
+            default: score
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Results retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitySearchResultsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /listings/score:
+    post:
+      summary: Calculate property scores
+      description: Recalculate scores for specific listings with custom weights
+      tags:
+        - Scoring
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreListingsRequest'
+            examples:
+              custom_weights:
+                summary: Custom scoring weights
+                value:
+                  listing_ids: ["123e4567-e89b-12d3-a456-426614174000"]
+                  weights:
+                    fibre_proximity: 0.4
+                    power_proximity: 0.3
+                    capacity_fit: 0.2
+                    plot_area_fit: 0.05
+                    price_fit: 0.03
+                    planning_score: 0.02
+      responses:
+        '200':
+          description: Scores calculated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        listing_id:
+                          type: string
+                          format: uuid
+                        score:
+                          $ref: '#/components/schemas/PropertyScore'
+                  message:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /email/agent:
+    post:
+      summary: Send email to property agent
+      description: Send an inquiry email to the agent for a specific property
+      tags:
+        - Communication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailAgentRequest'
+      responses:
+        '200':
+          description: Email sent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  email_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /email/dno:
+    post:
+      summary: Send email to DNO
+      description: Send a capacity inquiry email to the relevant DNO
+      tags:
+        - Communication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailDNORequest'
+      responses:
+        '200':
+          description: Email sent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  email_id:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  schemas:
+    CreateCitySearchRequest:
+      type: object
+      required:
+        - cities
+      properties:
+        cities:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 50
+          example: ["Bristol", "Manchester", "Birmingham"]
+        filters:
+          type: object
+          properties:
+            price_min:
+              type: number
+              minimum: 0
+              example: 500000
+            price_max:
+              type: number
+              minimum: 0
+              example: 5000000
+            plot_min:
+              type: number
+              minimum: 0
+              example: 5000
+            building_min:
+              type: number
+              minimum: 0
+              example: 1000
+            radius_km:
+              type: number
+              minimum: 1
+              maximum: 100
+              example: 25
+
+    CitySearchStatusResponse:
+      type: object
+      required:
+        - state
+        - progress
+      properties:
+        state:
+          type: string
+          enum: [queued, running, done, error]
+        progress:
+          type: object
+          properties:
+            cities_done:
+              type: integer
+            total:
+              type: integer
+        errors:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CitySearchResultsResponse:
+      type: object
+      required:
+        - listings
+        - scores
+        - summary
+      properties:
+        listings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyListing'
+        scores:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListingScore'
+        summary:
+          type: object
+          properties:
+            total_listings:
+              type: integer
+            avg_score:
+              type: number
+            top_factors:
+              type: array
+              items:
+                type: string
+            cities_processed:
+              type: integer
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            pages:
+              type: integer
+
+    PropertyListing:
+      type: object
+      required:
+        - id
+        - source
+        - source_id
+        - url
+        - address
+        - citysearch_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum: [rightmove, eg, propertylink, other]
+        source_id:
+          type: string
+        url:
+          type: string
+          format: uri
+        address:
+          type: string
+        point:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [Point]
+            coordinates:
+              type: array
+              items:
+                type: number
+              minItems: 2
+              maxItems: 2
+        citysearch_id:
+          type: string
+          format: uuid
+        price_gbp:
+          type: number
+          nullable: true
+        plot_area_sqm:
+          type: number
+          nullable: true
+        building_area_sqm:
+          type: number
+          nullable: true
+        agent_email:
+          type: string
+          format: email
+          nullable: true
+        agent_phone:
+          type: string
+          nullable: true
+        road_m_to_fibre:
+          type: integer
+          nullable: true
+        road_m_to_substation:
+          type: integer
+          nullable: true
+        substation_capacity_mva:
+          type: number
+          nullable: true
+        cost_to_fibre_gbp:
+          type: number
+          nullable: true
+        planning_score:
+          type: number
+          nullable: true
+        first_seen_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+
+    ListingScore:
+      type: object
+      required:
+        - id
+        - listing_id
+        - total
+        - factors
+        - weights
+        - calculated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        listing_id:
+          type: string
+          format: uuid
+        total:
+          type: number
+          minimum: 0
+          maximum: 1
+        factors:
+          $ref: '#/components/schemas/ScoreFactors'
+        weights:
+          $ref: '#/components/schemas/ScoreWeights'
+        calculated_at:
+          type: string
+          format: date-time
+
+    PropertyScore:
+      type: object
+      required:
+        - total
+        - factors
+        - weights
+      properties:
+        total:
+          type: number
+          minimum: 0
+          maximum: 1
+        factors:
+          $ref: '#/components/schemas/ScoreFactors'
+        weights:
+          $ref: '#/components/schemas/ScoreWeights'
+
+    ScoreFactors:
+      type: object
+      required:
+        - fibre_proximity
+        - power_proximity
+        - capacity_fit
+        - plot_area_fit
+        - price_fit
+        - planning_score
+      properties:
+        fibre_proximity:
+          type: number
+          minimum: 0
+          maximum: 1
+        power_proximity:
+          type: number
+          minimum: 0
+          maximum: 1
+        capacity_fit:
+          type: number
+          minimum: 0
+          maximum: 1
+        plot_area_fit:
+          type: number
+          minimum: 0
+          maximum: 1
+        price_fit:
+          type: number
+          minimum: 0
+          maximum: 1
+        planning_score:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    ScoreWeights:
+      type: object
+      required:
+        - fibre_proximity
+        - power_proximity
+        - capacity_fit
+        - plot_area_fit
+        - price_fit
+        - planning_score
+      properties:
+        fibre_proximity:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.25
+        power_proximity:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.25
+        capacity_fit:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.2
+        plot_area_fit:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.1
+        price_fit:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.1
+        planning_score:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.1
+
+    ScoreListingsRequest:
+      type: object
+      required:
+        - listing_ids
+      properties:
+        listing_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 100
+        weights:
+          $ref: '#/components/schemas/ScoreWeights'
+
+    EmailAgentRequest:
+      type: object
+      required:
+        - listing_id
+        - sender_name
+        - sender_email
+      properties:
+        listing_id:
+          type: string
+          format: uuid
+        message:
+          type: string
+          maxLength: 2000
+        sender_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sender_email:
+          type: string
+          format: email
+        sender_phone:
+          type: string
+          pattern: '^[\d\s\+\-\(\)]+$'
+
+    EmailDNORequest:
+      type: object
+      required:
+        - listing_id
+        - capacity_required_mva
+        - timeline
+        - sender_name
+        - sender_company
+        - sender_email
+      properties:
+        listing_id:
+          type: string
+          format: uuid
+        capacity_required_mva:
+          type: number
+          minimum: 0.1
+          maximum: 1000
+        timeline:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sender_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sender_company:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sender_email:
+          type: string
+          format: email
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        details:
+          type: object
+        code:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "Invalid request data"
+            details:
+              field: "cities"
+              message: "Array must contain at least 1 element(s)"
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "Unauthorized"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "Search not found"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "Internal server error"
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: City Search
+    description: Multi-city property search operations
+  - name: Scoring
+    description: Property scoring and analysis
+  - name: Communication
+    description: Email and communication features
