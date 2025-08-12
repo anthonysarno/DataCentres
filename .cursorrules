@@ -1,0 +1,217 @@
+# AI Assistant Rules and Guidelines
+
+## Tech Stack
+- **Framework:** Next.js 15 (App Router)
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS
+- **Database:** Supabase
+- **Authentication:** Supabase Auth
+- **Deployment:** Vercel
+- **Package Manager:** npm
+
+## Code Style and Patterns
+
+### TypeScript
+- Always use TypeScript with strict mode
+- Define interfaces for all props and data structures
+- Use type inference where possible
+- Avoid `any` type - use `unknown` if type is truly unknown
+- Prefer `interface` over `type` for object shapes
+
+### React/Next.js Patterns
+- Use functional components with hooks
+- Implement proper error boundaries
+- Use Server Components by default, Client Components only when needed
+- Implement loading.tsx and error.tsx for each route
+- Use Next.js Image component for all images
+- Implement proper metadata for SEO
+
+### File Structure
+```
+/app
+  /api          # API routes
+  /(auth)       # Auth group routes
+  /(dashboard)  # Dashboard group routes
+  /components   # Shared components
+    /ui         # Reusable UI components
+    /forms      # Form components
+    /layouts    # Layout components
+/lib
+  /actions      # Server actions
+  /hooks        # Custom hooks
+  /utils        # Utility functions
+  /types        # TypeScript types/interfaces
+  /constants    # Constants and configs
+/public         # Static assets
+/instructions   # Documentation and guides
+```
+
+### Component Guidelines
+- One component per file
+- Use descriptive names (UserProfileCard not Card)
+- Props interface should be named `{ComponentName}Props`
+- Keep components under 200 lines
+- Extract complex logic to custom hooks
+- Use composition over inheritance
+
+### State Management
+- Use React's built-in state for component-level state
+- Use URL state for sharable state (searchParams)
+- Use Zustand for complex client state if needed
+- Server state via Server Components and Server Actions
+
+## Security Best Practices
+
+### CRITICAL Security Rules
+1. **NEVER expose secrets in client code**
+   - All API keys, tokens, and secrets must be in server-only code
+   - Use environment variables with NEXT_PUBLIC_ prefix only for public values
+
+2. **Always validate and sanitize inputs**
+   ```typescript
+   // Always validate on the server
+   import { z } from 'zod';
+   const schema = z.object({
+     email: z.string().email(),
+     name: z.string().min(1).max(100)
+   });
+   ```
+
+3. **Implement proper authorization**
+   - Check user permissions for EVERY action
+   - Verify ownership before allowing access to resources
+   - Use Row Level Security (RLS) in Supabase
+
+4. **Prevent IDOR (Insecure Direct Object References)**
+   - Always verify the current user owns/can access the resource
+   - Don't use predictable IDs in URLs when possible
+
+5. **Error Handling**
+   - Never expose stack traces to users
+   - Log detailed errors server-side only
+   - Return generic error messages to clients
+
+6. **Rate Limiting**
+   - Implement rate limiting on all API endpoints
+   - Use middleware for consistent application
+
+7. **SQL Injection Prevention**
+   - Always use parameterized queries
+   - Never concatenate user input into SQL
+
+## UI/UX Guidelines
+
+### Tailwind CSS Usage
+- Use Tailwind's design system consistently
+- Define custom colors in tailwind.config.ts
+- Use semantic class names via cn() utility
+- Mobile-first responsive design
+- Dark mode support from the start
+
+### Component Library
+```typescript
+// Example reusable button component
+interface ButtonProps {
+  variant?: 'primary' | 'secondary' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  loading?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+  children: React.ReactNode;
+}
+```
+
+### Accessibility
+- Semantic HTML elements
+- Proper ARIA labels
+- Keyboard navigation support
+- Focus management
+- Color contrast compliance
+
+### Loading States
+- Show skeletons for data loading
+- Optimistic updates for better UX
+- Proper error boundaries with fallbacks
+- Loading indicators for async actions
+
+## Performance Guidelines
+
+### Optimization Rules
+- Lazy load components with dynamic imports
+- Use Next.js Image for automatic optimization
+- Implement proper caching strategies
+- Minimize bundle size
+- Use Server Components for static content
+- Implement pagination for lists
+- Debounce search inputs
+
+### Database Queries
+- Use database indexes properly
+- Implement connection pooling
+- Cache frequently accessed data
+- Use database views for complex queries
+- Batch operations when possible
+
+## Common Mistakes to Avoid
+
+### DO NOT:
+- Modify code that wasn't requested to be changed
+- Remove existing functionality without being asked
+- Add console.logs in production code
+- Use inline styles instead of Tailwind classes
+- Forget to handle loading and error states
+- Use client-side routing for authentication-protected routes
+- Store sensitive data in localStorage
+- Ignore TypeScript errors
+- Use deprecated APIs or methods
+- Create components without proper TypeScript types
+
+### ALWAYS:
+- Follow the existing code patterns in the project
+- Maintain consistent naming conventions
+- Add proper error handling
+- Include loading states
+- Test edge cases
+- Validate all user inputs
+- Use environment variables for configuration
+- Keep components small and focused
+- Document complex logic
+- Make commits after completing features
+
+## Git Commit Guidelines
+- Use conventional commits: feat:, fix:, docs:, style:, refactor:, test:, chore:
+- Keep commits atomic and focused
+- Write clear, descriptive commit messages
+- Never commit secrets or .env files
+
+## Testing Approach
+- Write tests for critical business logic
+- Test edge cases and error scenarios
+- Use React Testing Library for component tests
+- Mock external dependencies
+- Maintain good test coverage
+
+## Response Format
+When responding to requests:
+1. Acknowledge what you're going to do
+2. Implement ONLY what was asked
+3. If multiple files need changes, mention all files
+4. After completion, briefly confirm what was done
+5. Do not add features or modifications not requested
+
+## Important Reminders
+- Break complex features into smaller tasks
+- Ask for clarification if requirements are unclear
+- Mention security implications of changes
+- Suggest performance optimizations when relevant
+- Keep responses concise and focused
+- Reference file paths when discussing code: `path/to/file.tsx:line_number`
+
+## Project-Specific Rules
+[Add your project-specific rules here]
+
+## External Resources
+- Next.js Docs: https://nextjs.org/docs
+- Tailwind CSS: https://tailwindcss.com/docs
+- Supabase Docs: https://supabase.com/docs
+- TypeScript Handbook: https://www.typescriptlang.org/docs/
